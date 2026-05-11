@@ -1,0 +1,22 @@
+# External datasets
+datasets/
+data/raw/
+data/processed/
+
+# Medical image files
+*.jpg
+*.jpeg
+*.png
+*.tif
+*.tiff
+*.dcm
+
+# Environment files
+.env
+.env.local
+
+# Build outputs
+dist/
+build/
+target/
+node_modules/

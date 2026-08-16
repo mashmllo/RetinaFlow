@@ -19,4 +19,9 @@ data/processed/
 dist/
 build/
 target/
+
+# IDE and OS files
+.idea/
+*.iml
+.DS_Store
 node_modules/

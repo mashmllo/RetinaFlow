@@ -5,29 +5,73 @@ import {
   FileSearch,
   ImagePlus,
   LayoutDashboard,
-  LogIn,
+  LogOut,
   UserRoundPlus
 } from "lucide-react";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { useAuth } from "../auth/AuthContext";
+import type { ApplicationRole } from "../api/types";
 
-const navItems = [
+interface NavItem {
+  to: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  roles?: readonly ApplicationRole[];
+}
+
+const navItems: readonly NavItem[] = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { to: "/patients/new", label: "Create Patient", icon: UserRoundPlus },
-  { to: "/cases/new", label: "Create Case", icon: ClipboardPlus },
-  { to: "/cases/C-0001/images", label: "Upload Images", icon: ImagePlus },
-  { to: "/cases/C-0001/review", label: "Review Case", icon: FileSearch },
-  { to: "/cases/C-0001/report", label: "Report", icon: FileOutput },
-  { to: "/audit-logs", label: "Audit Logs", icon: Activity },
-  { to: "/login", label: "Login", icon: LogIn }
+  {
+    to: "/patients/new",
+    label: "Create Patient",
+    icon: UserRoundPlus,
+    roles: ["ADMIN", "CLINIC_STAFF"]
+  },
+  {
+    to: "/cases/new",
+    label: "Create Case",
+    icon: ClipboardPlus,
+    roles: ["ADMIN", "CLINIC_STAFF"]
+  }
+];
+
+const plannedPageTitles = [
+  { prefix: "/cases/", suffix: "/images", label: "Upload Images", icon: ImagePlus },
+  { prefix: "/cases/", suffix: "/review", label: "Review Case", icon: FileSearch },
+  { prefix: "/cases/", suffix: "/report", label: "Report", icon: FileOutput },
+  { prefix: "/audit-logs", suffix: "", label: "Audit Logs", icon: Activity }
 ] as const;
 
 function getPageTitle(pathname: string) {
-  const matched = navItems.find((item) => pathname.startsWith(item.to.replace("C-0001", "")));
-  return matched?.label ?? "OpticFlow";
+  const matched = navItems.find((item) => pathname.startsWith(item.to));
+  if (matched) {
+    return matched.label;
+  }
+  return plannedPageTitles.find(
+    (item) => pathname.startsWith(item.prefix) && pathname.endsWith(item.suffix)
+  )?.label ?? "OpticFlow";
+}
+
+function formatRole(role: ApplicationRole, medicalRank: string | null) {
+  if (medicalRank) {
+    return medicalRank.replaceAll("_", " ");
+  }
+  return role.replaceAll("_", " ");
 }
 
 export function AppLayout() {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+
+  const visibleNavItems = navItems.filter(
+    (item) => !item.roles || (user && item.roles.includes(user.applicationRole))
+  );
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <div className="app-frame">
@@ -41,7 +85,7 @@ export function AppLayout() {
         </div>
 
         <nav className="nav-list" aria-label="Primary">
-          {navItems.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -55,6 +99,17 @@ export function AppLayout() {
             );
           })}
         </nav>
+
+        <div className="sidebar-user">
+          <div>
+            <strong>{user?.displayName}</strong>
+            <span>{user ? formatRole(user.applicationRole, user.medicalRank) : ""}</span>
+          </div>
+          <button className="nav-link nav-button" onClick={handleLogout} type="button">
+            <LogOut size={18} />
+            <span>Sign out</span>
+          </button>
+        </div>
       </aside>
 
       <main className="main-panel">
@@ -63,7 +118,10 @@ export function AppLayout() {
             <p className="eyebrow">MVP Frontend</p>
             <h2>{getPageTitle(location.pathname)}</h2>
           </div>
-          <div className="header-chip">Educational use only</div>
+          <div className="header-actions">
+            <div className="connection-chip">Live API</div>
+            <div className="header-chip">Educational use only</div>
+          </div>
         </header>
 
         <Outlet />

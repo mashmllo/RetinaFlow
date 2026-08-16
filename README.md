@@ -1,79 +1,89 @@
 # OpticFlow
 
-**OpticFlow** is a portfolio healthtech project for modelling a glaucoma screening workflow around retinal fundus image review, referral triage, audit logging, and optional AI-assisted risk scoring.
+**OpticFlow** is a portfolio healthtech project that models an AI-assisted glaucoma screening, medical review, escalation, and sign-off workflow.
 
-The goal is to demonstrate full-stack system design for a realistic clinical-style review process, not to ship a medical product.
+The application demonstrates how an agentic AI system can prepare a preliminary assessment from uploaded retinal fundus images and supporting documents, while keeping qualified doctors responsible for every final clinical decision.
 
-> OpticFlow is an educational software engineering project. It is not intended for diagnosis, treatment, or real-world clinical use.
-
----
-
-## Overview
-
-OpticFlow simulates a workflow where clinic staff create screening cases, attach retinal fundus images, and submit them for ophthalmology review. Reviewers can then inspect the images, record cup-to-disc ratio findings, classify glaucoma suspicion, assign referral urgency, and generate traceable case outcomes.
-
-This repository currently contains:
-
-- the project README
-- a local `dataset/papila/` folder for development data
-- the original `PAPILA.zip` archive
-
-The application code described below is the intended product structure for the wider project.
+> OpticFlow is an educational software engineering project. It is not a medical device and is not intended for diagnosis, treatment, or real-world clinical use.
 
 ---
 
-## Why This Project
+## Product Goal
 
-Many portfolio apps stop at CRUD. OpticFlow is designed to show broader engineering concerns:
+OpticFlow is intended to support the complete path from case intake to final medical sign-off:
 
-- role-based workflows
-- medically themed data handling
-- controlled case state transitions
-- reviewer decision support
-- audit logging and traceability
-- future AI service integration
+1. Clinic staff create a synthetic patient and screening case.
+2. Retinal images and supporting documents are uploaded.
+3. The AI checks that the submission is complete and that the images are usable.
+4. The AI analyses the available material and prepares a structured preliminary assessment.
+5. A doctor reviews the AI report, supporting evidence, confidence, and uncertainties.
+6. The doctor may approve, amend, reject, or escalate the report.
+7. Cases can move through progressively senior medical reviewers.
+8. A sufficiently senior doctor provides the final sign-off.
+9. Every AI action, edit, escalation, and sign-off is recorded in an audit trail.
 
----
-
-## Planned Features
-
-### Core workflow
-
-- user authentication
-- role-based access control
-- synthetic patient creation
-- screening case creation
-- left-eye and right-eye fundus image support
-- reviewer grading workflow
-- cup-to-disc ratio recording
-- glaucoma suspicion classification
-- referral urgency assignment
-- audit logging
-- dashboard analytics
-
-### Optional AI support
-
-- AI-assisted glaucoma risk scoring
-- confidence score display
-- suggested referral urgency
-- human-in-the-loop reviewer confirmation
-- separate inference service
-
-Any AI output in this project should be treated as a suggestion only.
+The goal is to demonstrate full-stack system design for a realistic clinical-style review process, not to replace professional clinical judgement.
 
 ---
 
-## User Roles
+## Agentic AI Workflow
 
-| Role | Description |
-| --- | --- |
-| Admin | Manages users, dashboards, and audit visibility |
-| Clinic Staff | Creates screening cases, uploads images, and submits cases |
-| Reviewer | Reviews cases, records findings, and generates recommendations |
+The AI component is more than a single risk-scoring endpoint. It acts as a controlled case-review agent that can:
+
+- validate that required images and documents are present
+- check retinal image quality and detect ungradable inputs
+- request missing information or replacement images
+- analyse the case for suspected glaucoma-related findings
+- record cup-to-disc ratio estimates and asymmetry indicators
+- produce a structured draft report
+- show confidence, supporting observations, and uncertainties
+- suggest referral urgency
+- recommend the minimum reviewer rank required
+- route the case to the correct review queue
+- revise a draft after reviewer feedback without overwriting earlier versions
+- recommend escalation when findings are severe, confidence is low, or the case is ambiguous
+
+AI output is always a **preliminary assessment**. It must never be represented as a confirmed diagnosis or become final without an authorised doctor's sign-off.
 
 ---
 
-## Screening Workflow
+## Medical Review Hierarchy
+
+The planned review hierarchy is:
+
+```text
+Medical Officer (MO)
+        |
+        v
+Associate Consultant
+        |
+        v
+Consultant
+        |
+        v
+Senior Consultant
+        |
+        v
+Head of Department
+```
+
+### Sign-off rules
+
+| Role | Read AI report | Add notes or amendments | Escalate | Final sign-off |
+| --- | --- | --- | --- | --- |
+| Medical Officer | Yes | Yes | Yes | No |
+| Associate Consultant | Yes | Yes | Yes | Subject to configured policy |
+| Consultant | Yes | Yes | Yes | Yes |
+| Senior Consultant | Yes | Yes | Yes | Yes |
+| Head of Department | Yes | Yes | Yes | Yes |
+
+When an MO handles a case, the final report must be signed off by at least a **Consultant**. The MO can still review the AI report, add a clinical summary, and prepare the case for a senior reviewer.
+
+Review and sign-off policies should be configurable rather than hard-coded so that the demonstration can model different institutions.
+
+---
+
+## Case Workflow
 
 ```text
 DRAFT
@@ -82,86 +92,139 @@ DRAFT
 SUBMITTED
   |
   v
-UNDER_REVIEW
+AI_REVIEW
   |---> NEEDS_MORE_INFO
-  |        |
-  |        v
-  |     SUBMITTED
+  |          |
+  |          v
+  |       SUBMITTED
   |
-  `---> GRADED
-           |
-           v
-     REFERRED / CLOSED
+  v
+AWAITING_MEDICAL_REVIEW
+  |
+  v
+UNDER_MEDICAL_REVIEW
+  |---> NEEDS_MORE_INFO
+  |---> AI_REVISION_REQUESTED
+  |---> ESCALATED --------------------.
+  |                                    |
+  |                                    v
+  |                         NEXT REVIEWER RANK
+  |                                    |
+  '------------------------------------'
+  |
+  v
+SIGNED_OFF
+  |
+  +---> REFERRED
+  |
+  `---> CLOSED
 ```
 
-### Case Statuses
+### Case statuses
 
 | Status | Meaning |
 | --- | --- |
-| `DRAFT` | Case has been created but not submitted |
-| `SUBMITTED` | Case is waiting for reviewer assessment |
-| `UNDER_REVIEW` | Reviewer is actively assessing the case |
-| `NEEDS_MORE_INFO` | Case requires better images or more details |
-| `GRADED` | Reviewer has completed the assessment |
-| `REFERRED` | Patient requires referral |
-| `CLOSED` | Case has been completed |
+| `DRAFT` | A case has been created but not submitted |
+| `SUBMITTED` | The case is ready for automated intake checks |
+| `AI_REVIEW` | The AI is validating and analysing the case |
+| `NEEDS_MORE_INFO` | Better images, documents, or clinical details are required |
+| `AWAITING_MEDICAL_REVIEW` | An AI draft is ready for a doctor |
+| `UNDER_MEDICAL_REVIEW` | A doctor is actively reviewing the case |
+| `AI_REVISION_REQUESTED` | A reviewer has requested a revised AI draft |
+| `ESCALATED` | The case has been sent to a more senior reviewer |
+| `SIGNED_OFF` | An authorised doctor has approved the final report |
+| `REFERRED` | The signed-off outcome recommends specialist referral |
+| `CLOSED` | The case workflow is complete |
 
-The backend should prevent invalid transitions, such as closing a case before review is complete.
+The backend must enforce valid transitions and rank-based permissions. A case cannot be referred or closed before the required medical sign-off.
 
 ---
 
-## Review Fields
+## Report Contents
 
-Reviewers can record the following glaucoma-focused fields:
+Each AI draft should contain:
 
 | Field | Example |
 | --- | --- |
+| Submission completeness | `Complete` |
+| Image quality | `Good`, `Acceptable`, `Poor`, or `Ungradable` |
 | Left eye cup-to-disc ratio | `0.42` |
 | Right eye cup-to-disc ratio | `0.71` |
-| Optic disc notes | `Possible enlarged cup in right eye` |
-| Glaucoma suspicion | `Low`, `Moderate`, `High`, `Ungradable` |
-| Image quality | `Good`, `Acceptable`, `Poor`, `Ungradable` |
-| Referral urgency | `Routine`, `Semi-urgent`, `Urgent`, `Repeat imaging` |
-| Reviewer notes | Free-text assessment |
+| Observed features | `Possible enlarged cup in right eye` |
+| Preliminary suspicion | `Low`, `Moderate`, `High`, or `Ungradable` |
+| Confidence | `91%` |
+| Uncertainties | `Disc boundary partially obscured` |
+| Suggested urgency | `Routine`, `Semi-urgent`, `Urgent`, or `Repeat imaging` |
+| Recommended reviewer rank | `Consultant` |
 
-Example assessment:
+The final report should additionally preserve:
 
-```text
-Left Eye CDR: 0.42
-Right Eye CDR: 0.71
-Glaucoma Suspicion: High
-Referral Urgency: Urgent
-Reviewer Notes: Enlarged optic cup in right eye. Specialist review recommended.
-```
+- the original AI draft
+- all AI revisions
+- reviewer amendments and comments
+- escalation reasons and reviewer history
+- the final clinical assessment
+- the signing doctor's identity, rank, and timestamp
 
 ---
 
-## Referral Logic
+## Human Oversight and Safety
 
-OpticFlow uses simple, transparent demo rules:
+- The AI cannot sign off, refer, or close a case.
+- A doctor must be able to reject or amend every AI-generated field.
+- Low-confidence or conflicting findings should be surfaced, not hidden.
+- Ungradable images should trigger a request for repeat imaging.
+- High-risk or ambiguous cases should be eligible for escalation.
+- Earlier report versions must remain available after revision.
+- Clinical actions must be attributable to a specific authenticated user.
+- Simplified demo rules must not be presented as clinical guidelines.
 
-| Finding | Referral Urgency |
+---
+
+## User Roles
+
+| Role | Description |
 | --- | --- |
-| CDR < 0.5 and no suspicious findings | Routine |
-| CDR 0.5-0.6 or mild asymmetry | Semi-urgent |
-| CDR > 0.6 or strong asymmetry between eyes | Urgent |
-| Ungradable image | Repeat imaging |
-
-These rules are intentionally simplified and are not clinical guidelines.
+| Admin | Manages users, role policies, dashboards, queues, and audit visibility |
+| Clinic Staff | Creates cases, uploads images and documents, and submits them |
+| Medical Officer | Reviews AI reports, adds notes, and escalates for required sign-off |
+| Associate Consultant | Reviews and escalates cases according to configured policy |
+| Consultant | Reviews cases and can provide the minimum sign-off required for MO-led cases |
+| Senior Consultant | Reviews, signs off, and handles escalated complex cases |
+| Head of Department | Handles the highest escalation level and has full review authority |
 
 ---
 
-## Planned Tech Stack
+## Planned Features
 
-```text
-Frontend: React + TypeScript
-Backend: Spring Boot
-Database: PostgreSQL
-Object Storage: MinIO
-AI Service: FastAPI
-Deployment: Docker Compose
-CI/CD: GitHub Actions
-```
+### Core platform
+
+- authentication and role-based access control
+- synthetic patient and screening case management
+- retinal image and supporting-document upload
+- reviewer queues organised by status and rank
+- versioned reports and reviewer comments
+- configurable escalation and sign-off rules
+- dashboard analytics
+- complete audit logging
+
+### AI service
+
+- submission completeness checks
+- image-quality assessment
+- glaucoma-related risk and feature analysis
+- explainable structured draft reports
+- confidence and uncertainty reporting
+- suggested referral urgency
+- reviewer-rank and escalation recommendations
+- human-feedback-driven report revision
+
+### Reporting
+
+- traceable final screening report
+- sign-off identity and timestamp
+- escalation history
+- PDF export
 
 ---
 
@@ -173,132 +236,162 @@ CI/CD: GitHub Actions
        v
 [Spring Boot Backend API]
        |
-       +--> [PostgreSQL Database]
-       |       - users
-       |       - patients
-       |       - screening_cases
-       |       - eye_images
-       |       - glaucoma_reviews
-       |       - audit_logs
+       +--> [PostgreSQL]
+       |       - users and roles
+       |       - patients and cases
+       |       - uploaded assets
+       |       - AI review runs
+       |       - versioned reports
+       |       - medical reviews
+       |       - escalations and sign-offs
+       |       - audit events
        |
-       +--> [Object Storage]
-       |       - retinal image files
+       +--> [MinIO Object Storage]
+       |       - retinal images
+       |       - supporting documents
+       |       - generated reports
        |
-       `--> [FastAPI AI Service]
-               - glaucoma risk scoring
-               - confidence score
-               - suggested urgency
+       `--> [FastAPI AI Orchestrator]
+               - intake validation
+               - image-quality checks
+               - model inference
+               - report drafting
+               - confidence and uncertainty
+               - routing recommendations
+```
+
+### Planned technology
+
+```text
+Frontend: React + TypeScript
+Backend: Spring Boot
+Database: PostgreSQL
+Object Storage: MinIO
+AI Orchestration and Inference: FastAPI
+Deployment: Docker Compose
+CI/CD: GitHub Actions
 ```
 
 ---
 
-## Repository Contents
+## Design Specifications
 
-Current top-level contents:
+Phase 1 translates the product vision into implementation contracts:
+
+- [Domain model](docs/domain-model.md) — entities, relationships, enumerations, persistence constraints, and audit events
+- [Workflow and permissions](docs/workflow-and-permissions.md) — case transitions, medical-rank authority, escalation, and sign-off validation
+- [Initial API contract](docs/api-contract.md) — REST endpoints, structured AI report schema, errors, and the first vertical-slice acceptance test
+
+These specifications are the source of truth for the initial Spring Boot backend and should evolve alongside database migrations and API tests.
+
+---
+
+## Example Report Lifecycle
+
+```text
+Case ID: C-00042
+Patient Code: P-00042
+
+AI Preliminary Assessment — Version 1
+Image Quality: Acceptable
+Left Eye CDR: 0.42
+Right Eye CDR: 0.71
+Preliminary Suspicion: High
+Confidence: 91%
+Uncertainty: Right disc boundary is partially obscured
+Suggested Urgency: Urgent
+Recommended Reviewer Rank: Consultant
+
+MO Review
+Reviewer: doctor_01
+Decision: Escalate
+Comment: Findings reviewed. Consultant confirmation requested.
+
+Consultant Review
+Reviewer: doctor_02
+Decision: Amend and sign off
+Final Assessment: Suspicious right-eye optic disc asymmetry.
+Recommendation: Refer for further ophthalmology assessment.
+```
+
+---
+
+## MVP Definition
+
+The first complete demonstration should allow a user to:
+
+1. Sign in with a role and medical rank.
+2. Create a synthetic patient and case.
+3. Upload left-eye and right-eye images plus a supporting document.
+4. Run an AI review and receive a versioned structured report.
+5. Review the AI evidence, confidence, and uncertainties.
+6. Amend, reject, approve, or escalate the report.
+7. Enforce the rule that an MO-led case requires at least Consultant sign-off.
+8. Complete the case only after valid sign-off.
+9. View the complete audit and escalation history.
+
+---
+
+## Current Repository Status
+
+The repository currently contains:
 
 ```text
 OpticFlow/
-|-- dataset/
-|   `-- papila/
-|-- PAPILA.zip
+|-- backend/              # Spring Boot API and PostgreSQL migrations
+|-- docs/                 # Domain, workflow, and API specifications
+|-- frontend/             # React and TypeScript UI mock-up
+|-- docker-compose.yml    # Local frontend, backend, and database stack
 |-- LICENSE
 `-- README.md
 ```
 
-The repository does not yet contain the planned application folders such as `frontend/`, `backend/`, or `ai-service/`.
+The backend foundation includes JWT authentication, seeded role/rank users, PostgreSQL migrations, audit records, and initial patient/case APIs. The frontend is connected to authentication, patient creation, draft-case creation, and live case listing. Uploads, AI orchestration, medical review, escalation, and sign-off enforcement remain to be implemented.
+
+### Run the full local stack
+
+```bash
+docker compose up --build
+```
+
+Then open `http://localhost:5173`. The backend health endpoint is available at `http://localhost:8080/actuator/health`.
+
+See [backend/README.md](backend/README.md) for demo accounts, configuration, and implemented endpoints.
+
+### Run only the frontend
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Then open the local URL printed by Vite, normally `http://localhost:5173`.
 
 ---
 
 ## Dataset Policy
 
-This repository should not be used to publish real patient data.
+This repository must not be used to publish real patient data.
 
-The included local dataset folder is intended for development and experimentation. If you share this repository publicly, make sure you have the right to distribute every dataset artifact you keep in it.
+- use synthetic patient records for the demonstration
+- keep external medical datasets out of public commits unless redistribution is allowed
+- separate local research datasets from deployable application data
+- never describe demo AI output as medical advice
 
-Recommended practice:
-
-- keep external medical datasets out of public commits unless redistribution is explicitly allowed
-- use synthetic sample metadata for demos
-- document local-only dataset setup separately from deployable application code
-
----
-
-## PAPILA Dataset
-
-`PAPILA` is a public glaucoma-related retinal fundus dataset commonly used for optic disc and cup analysis workflows.
-
-In this repository, the dataset is currently stored under:
-
-```text
-dataset/papila/
-```
-
-There is also a local archive at:
-
-```text
-PAPILA.zip
-```
-
-If you later split application code from local data, a cleaner structure would be:
-
-```text
-project-root/
-|-- app/
-|-- scripts/
-`-- dataset/
-    `-- papila/
-```
+The PAPILA dataset may be used locally for development and experimentation with glaucoma-related retinal fundus images, subject to its licence and redistribution terms.
 
 ---
 
-## Local Usage
+## Planned Next Steps
 
-If you want to use this repository as the starting point for the full OpticFlow app, a practical next step is:
-
-1. Keep `dataset/papila/` as the local data source.
-2. Add separate `frontend/`, `backend/`, and optional `ai-service/` directories.
-3. Add scripts for importing PAPILA metadata into your application database.
-4. Keep synthetic demo records separate from real or public-source dataset files.
-
----
-
-## Example Case Output
-
-```text
-OpticFlow Glaucoma Screening Report
-
-Patient Code: P-00042
-Case ID: C-00042
-Screening Date: 2026-05-11
-
-Left Eye CDR: 0.42
-Right Eye CDR: 0.71
-Asymmetry Flag: Yes
-
-Glaucoma Suspicion: High
-Referral Urgency: Urgent
-
-AI Suggestion:
-High Risk
-Confidence: 91%
-
-Reviewer Assessment:
-Right eye shows enlarged optic cup and asymmetry compared with the left eye. Specialist review recommended.
-
-Recommendation:
-Refer to ophthalmology clinic for further glaucoma assessment.
-```
-
----
-
-## Future Improvements
-
-- add the frontend, backend, and AI service codebases
-- build a proper case review UI
-- add optic disc and cup visualisation tools
-- support PDF report export
-- add unit and integration tests
-- add Docker-based local development
+- add object storage and case asset uploads
+- add case submission and AI-run progress
+- implement versioned AI and medical review records
+- add the FastAPI AI orchestration service
+- align the remaining prototype screens with the AI review and escalation workflow
+- add escalation queues and sign-off enforcement
+- add unit, integration, and end-to-end tests
 - add CI workflows
 
 ---
@@ -307,14 +400,10 @@ Refer to ophthalmology clinic for further glaucoma assessment.
 
 OpticFlow is an educational project.
 
-It is not a medical device, not a diagnostic tool, and not a replacement for professional clinical judgement.
-
-Any AI-generated prediction in this project is for demonstration only and must not be treated as medical advice.
+It is not a medical device, not a diagnostic tool, and not a replacement for professional clinical judgement. AI-generated assessments are demonstrations only and must not be treated as medical advice.
 
 ---
 
 ## License
 
-This project is licensed under the MIT License.
-
-See [LICENSE](LICENSE) for details.
+This project is licensed under the MIT License. See [LICENSE](LICENSE) for details.

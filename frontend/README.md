@@ -1,73 +1,68 @@
-# React + TypeScript + Vite
+# OpticFlow Frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+React and TypeScript frontend for the OpticFlow AI-assisted glaucoma review workflow.
 
-Currently, two official plugins are available:
+## Current integration
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The frontend is connected to the implemented Spring Boot endpoints for:
 
-## React Compiler
+- JWT login and session restoration
+- current-user role and medical-rank display
+- protected application routes
+- Clinic Staff/Admin route restrictions
+- patient creation and patient selection
+- draft screening-case creation
+- live case dashboard and status metrics
+- automatic bearer-token attachment
+- expired or rejected session handling
+- structured backend validation and connection errors
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Image uploads, AI review, medical review, escalation, reports, and audit APIs are not implemented yet. Their existing screens remain prototypes and are not linked from the primary navigation.
 
-## Expanding the ESLint configuration
+## Run locally
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+Start the backend and PostgreSQL first from the repository root:
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+docker compose up --build
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Alternatively, run only the frontend development server:
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+cd frontend
+npm ci
+npm run dev
 ```
+
+By default the frontend calls `http://localhost:8080/api/v1`. Override the backend origin when necessary:
+
+```bash
+VITE_API_URL=http://localhost:8080 npm run dev
+```
+
+## Demo login
+
+The default Clinic Staff account is:
+
+```text
+Email: staff@opticflow.local
+Password: demo-password
+```
+
+The login screen also provides shortcuts for Medical Officer and Consultant demo accounts. Full demo account details are in [the backend README](../backend/README.md).
+
+## Commands
+
+```bash
+npm run dev
+npm run lint
+npm run build
+npm run preview
+```
+
+## Authentication behavior
+
+The MVP stores the short-lived access token, expiry, and current user in browser local storage. On application startup, `/auth/me` validates a stored session before protected content is shown. Any `401` response clears the local session and returns the user to login.
+
+For a production medical system, authentication would require a stronger institutional identity solution and a safer refresh-token design. The current implementation is for an educational local demonstration only.

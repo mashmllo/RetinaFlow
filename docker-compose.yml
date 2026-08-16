@@ -27,7 +27,11 @@ services:
       SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:-jdbc:postgresql://postgres:5432/opticflow}
       SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:-opticflow}
       SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:-opticflow}
-      APP_CORS_ALLOWED_ORIGINS: http://localhost:5173,http://frontend:80
+      JWT_ISSUER: ${JWT_ISSUER:-opticflow-local}
+      JWT_SECRET: ${JWT_SECRET:-opticflow-local-demo-secret-change-me-2026}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-demo-password}
+      SEED_DEMO_USERS: ${SEED_DEMO_USERS:-true}
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:5173}
     ports:
       - "8080:8080"
 
